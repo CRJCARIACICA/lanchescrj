@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Lanches CRJ - Multi-Mês</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap');
+        
+        :root {
+            --tw-color-primary: #1e40af;
+        }
+        
+        body {
+            font-family: 'Inter', system_ui, sans-serif;
+        }
+        
+        .a4-portrait {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            padding: 15mm;
+            font-size: 10pt;
+            line-height: 1.4;
+        }
+        
+        .calendar-table td, .calendar-table th {
+            border: 1px solid #1e40af;
+            padding: 6px 8px;
+            text-align: center;
+            font-size: 9pt;
+        }
+        
+        .nav-tab {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .nav-tab.active {
+            border-bottom: 3px solid #1e40af;
+            color: #1e40af;
+            font-weight: 600;
+        }
+        
+        .kit-card {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .kit-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgb(30 64 175);
+        }
+        
+        .month-badge {
+            transition: all 0.2s ease;
+        }
+    </style>
+</head>
+<body class="bg-slate-50">
+    <div class="max-w-7xl mx-auto">
+        <!-- HEADER -->
+        <div class="bg-[#1e40af] text-white px-8 py-5 flex items-center justify-between shadow-lg">
+            <div class="flex items-center gap-x-4">
+                <div class="w-10 h-10 bg-white text-[#1e40af] rounded-2xl flex items-center justify-center font-bold text-2xl shadow-inner">🍎</div>
+                <div>
+                    <h1 class="text-2xl font-semibold tracking-tight">CRJ • Sistema de Lanches</h1>
+                    <p class="text-blue-200 text-sm -mt-1">Planejamento Multi-Mês • Controle • Saldo</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center bg-white/10 rounded-3xl px-5 py-1 text-sm font-medium month-badge">
+                <span class="mr-3 text-blue-200">Mês atual:</span>
+                <select id="month-picker" onchange="changeMonth(this.value)" class="bg-transparent text-white font-medium focus:outline-none cursor-pointer">
+                </select>
+            </div>
+
+            <div class="flex items-center gap-x-8 text-sm">
+                <div onclick="switchTab(0)" id="tab-0" class="nav-tab active flex items-center gap-x-2 cursor-pointer">
+                    <span class="text-lg">📅</span>
+                    <span>Calendário</span>
+                </div>
+                <div onclick="switchTab(1)" id="tab-1" class="nav-tab flex items-center gap-x-2 cursor-pointer">
+                    <span class="text-lg">📦</span>
+                    <span>Kits</span>
+                </div>
+                <div onclick="switchTab(2)" id="tab-2" class="nav-tab flex items-center gap-x-2 cursor-pointer">
+                    <span class="text-lg">📆</span>
+                    <span>Config. Semanal</span>
+                </div>
+                <div onclick="switchTab(3)" id="tab-3" class="nav-tab flex items-center gap-x-2 cursor-pointer">
+                    <span class="text-lg">💰</span>
+                    <span>Saldo &amp; Especial</span>
+                </div>
+                
+                <div class="flex items-center bg-white/10 rounded-3xl px-4 py-1 text-xs font-medium">
+                    <div id="saldo-header" class="font-mono flex items-center gap-x-2"></div>
+                </div>
+                
+                <button onclick="resetAllData()" class="text-xs bg-white/10 hover:bg-white/20 px-4 py-2 rounded-2xl flex items-center gap-x-2 transition-colors">
+                    <span>🔄</span>
+                    <span>Reiniciar</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- TAB 0: CALENDÁRIO -->
+        <div id="content-0" class="tab-content p-8">
+            <div class="flex justify-between items-end mb-6">
+                <div>
+                    <h2 id="calendar-title" class="text-3xl font-semibold text-slate-800">Calendário de Lanches</h2>
+                    <p class="text-slate-600">Configuração semanal aplicada • Feriados e ajustes por mês</p>
+                </div>
+                
+                <div class="flex items-center gap-x-3">
+                    <select id="paper-size-calendar" class="bg-white border border-slate-300 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-[#1e40af]">
+                        <option value="a4-portrait">A4 Retrato</option>
+                        <option value="a4-landscape">A4 Paisagem</option>
+                        <option value="letter">Carta (Letter)</option>
+                    </select>
+                    
+                    <button onclick="downloadCalendarPDF()" class="bg-[#1e40af] hover:bg-[#1e40af]/90 text-white px-8 py-3 rounded-3xl flex items-center gap-x-3 font-medium shadow-lg shadow-blue-500/30 transition-all">
+                        📥 Baixar Calendário Visual
+                        <span class="text-xl">↓</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-200">
+                <table class="w-full calendar-table">
+                    <thead class="bg-[#1e40af] text-white">
+                        <tr>
+                            <th class="w-24">Data</th>
+                            <th class="w-28">Dia da Semana</th>
+                            <th>Kit do Dia</th>
+                            <th class="w-24">Qtde Planejada</th>
+                            <th class="w-20">Feriado?</th>
+                            <th class="w-28">Entregue</th>
+                            <th class="w-24">Saldo Gerado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="calendar-body" class="text-slate-700 divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+
+            <div class="grid grid-cols-4 gap-6 mt-8">
+                <div class="bg-white rounded-3xl p-6 shadow flex flex-col justify-center items-center border border-slate-200">
+                    <div class="text-sm text-slate-500">Dias úteis</div>
+                    <div id="summary-working-days" class="text-5xl font-semibold text-[#1e40af] mt-1">22</div>
+                </div>
+                <div class="bg-white rounded-3xl p-6 shadow flex flex-col justify-center items-center border border-slate-200">
+                    <div class="text-sm text-slate-500">Kits oferecidos (dias úteis)</div>
+                    <div id="summary-total-kits" class="text-5xl font-semibold text-[#1e40af] mt-1">704</div>
+                    <div id="summary-total-value" class="text-sm font-mono text-slate-500">R$ 5.244,80</div>
+                </div>
+                <div class="bg-white rounded-3xl p-6 shadow flex flex-col justify-center items-center border border-slate-200">
+                    <div class="text-sm text-slate-500">Kits sobrando para completar 717,7</div>
+                    <div id="summary-saldo-kits" class="text-5xl font-semibold text-orange-600 mt-1">13,7</div>
+                    <div id="summary-saldo-money" class="text-sm font-mono text-orange-600">R$ 102,07</div>
+                </div>
+                <div class="bg-white rounded-3xl p-6 shadow flex flex-col justify-center items-center border border-slate-200">
+                    <div class="text-sm text-slate-500">Conforme orçamento mensal</div>
+                    <div id="budget-status" class="text-emerald-600 text-5xl font-semibold mt-1 flex items-center">✓ Dentro do limite</div>
+                    <div class="text-xs text-slate-500 mt-3">R$ 5.562,78 previsto</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 1: KITS -->
+        <div id="content-1" class="tab-content p-8 hidden">
+            <div class="flex justify-between mb-6">
+                <h2 class="text-3xl font-semibold text-slate-800">Cadastro de Kits</h2>
+                <button onclick="addNewKit()" class="bg-[#1e40af] text-white px-6 py-3 rounded-3xl flex items-center gap-x-2 hover:shadow-lg">+ Novo Kit</button>
+            </div>
+            <div id="kits-list" class="grid grid-cols-3 gap-6"></div>
+            <div class="mt-12 text-xs text-slate-400 flex items-center gap-x-2">
+                <div class="flex-1 h-px bg-slate-200"></div>
+                Valor unitário padrão: R$ 7,45 • Todos os kits seguem o orçamento CRJ
+                <div class="flex-1 h-px bg-slate-200"></div>
+            </div>
+        </div>
+
+        <!-- TAB 2: CONFIGURAÇÃO SEMANAL -->
+        <div id="content-2" class="tab-content p-8 hidden">
+            <h2 class="text-3xl font-semibold text-slate-800 mb-6">Configuração Semanal do Cardápio</h2>
+            <p class="text-slate-600 mb-8">Esta configuração é <strong>compartilhada por todos os meses</strong>. Ela define automaticamente o cardápio de segunda a sexta em qualquer mês selecionado.</p>
+            
+            <div class="mb-8 bg-white border border-slate-200 rounded-3xl p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <div class="font-medium text-lg">Valor limite semanal total de kits</div>
+                        <div class="text-sm text-slate-500">Padrão: 163 kits/semana (equivalente a ≈32,6 kits/dia × 5 dias úteis)</div>
+                    </div>
+                    <input id="weekly-limit-input" type="number" value="163" onchange="updateWeeklyLimit(this.value)" class="w-28 text-center font-mono text-4xl border border-slate-300 rounded-3xl py-2 focus:border-[#1e40af] focus:outline-none">
+                </div>
+                
+                <div class="flex justify-between items-baseline bg-slate-50 rounded-3xl px-6 py-4 text-sm">
+                    <div class="flex items-center gap-x-8">
+                        <div>Total usado na configuração atual da semana: <span id="weekly-used-total" class="font-mono text-xl font-semibold ml-2">0</span> kits</div>
+                        <div class="h-6 w-px bg-slate-300"></div>
+                        <div class="text-emerald-600 font-medium">Sobram: <span id="weekly-remaining" class="font-mono text-2xl">163</span> kits para distribuir</div>
+                    </div>
+                    <button onclick="applyWeeklyLimit()" class="bg-[#1e40af] hover:bg-blue-700 text-white px-8 py-3 rounded-3xl text-sm font-medium flex items-center gap-x-2">📊 Distribuir automaticamente pela semana</button>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-5 gap-6" id="weekly-config"></div>
+            
+            <div class="mt-10 flex justify-end">
+                <button onclick="saveWeeklyConfig()" class="px-10 py-4 bg-[#1e40af] text-white rounded-3xl font-medium flex items-center gap-x-3">💾 Salvar configuração semanal (aplica a todos os meses)</button>
+            </div>
+        </div>
+
+        <!-- TAB 3: SALDO &amp; ESPECIAL -->
+        <div id="content-3" class="tab-content p-8 hidden">
+            <div class="grid grid-cols-12 gap-8">
+                <div class="col-span-5 bg-white rounded-3xl p-8 shadow-xl">
+                    <h3 id="saldo-title" class="text-xl font-semibold mb-6 flex items-center gap-x-2"><span>💰</span> Saldo Atual</h3>
+                    
+                    <div class="flex justify-between items-baseline mb-8">
+                        <div>
+                            <div class="text-slate-500 text-sm">Kits oferecidos (dias úteis)</div>
+                            <div id="offered-kits-big" class="text-5xl font-bold text-[#1e40af] font-mono">704</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-slate-500 text-sm">Kits sobrando para completar 717,7</div>
+                            <div id="saldo-kits-big" class="text-7xl font-bold text-orange-600 font-mono">13,7</div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-between items-baseline mb-8">
+                        <div class="text-right w-full">
+                            <div class="text-slate-500 text-sm">Saldo restante (valor)</div>
+                            <div id="saldo-money-big" class="text-7xl font-bold text-orange-600 font-mono">R$ 102,07</div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-orange-50 border border-orange-200 rounded-3xl p-6 text-sm">
+                        <strong>Regra do documento:</strong> O orçamento mensal é fixo em 717,7 kits (R$ 5.562,78). Os kits não oferecidos nos dias úteis geram saldo para lanche especial, café de despedida ou confraternização. O saldo é crédito operacional por mês.
+                    </div>
+                    
+                    <button onclick="atualizarSaldo()" class="mt-6 w-full flex items-center justify-center gap-x-3 bg-gradient-to-r from-orange-500 to-amber-600 text-white py-4 rounded-3xl font-medium shadow-inner">🔄 Atualizar Saldo do Mês Atual <span class="text-lg">⟳</span></button>
+                </div>
+                
+                <div class="col-span-7 bg-white rounded-3xl p-8 shadow-xl">
+                    <h3 class="text-xl font-semibold mb-6 flex items-center gap-x-2"><span>🎉</span> Sugestão de Lanche Especial</h3>
+                    <div class="space-y-6">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600 mb-2">Descrição do evento / lanche especial</label>
+                            <input id="especial-descricao" type="text" value="Café de confraternização de fim de mês com os jovens líderes" class="w-full rounded-2xl border border-slate-300 px-5 py-4 focus:border-[#1e40af] focus:outline-none">
+                        </div>
+                        <div class="grid grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-600 mb-2">Número de jovens atendidos</label>
+                                <input id="especial-jovens" type="number" value="32" oninput="updateEspecialPreview()" class="w-full rounded-2xl border border-slate-300 px-5 py-4 focus:border-[#1e40af] focus:outline-none text-center text-3xl font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-600 mb-2">Kits necessários (1 kit por jovem)</label>
+                                <div id="especial-kits-needed" class="w-full rounded-2xl border border-slate-300 px-5 py-4 text-center text-3xl font-mono bg-slate-50">32</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between bg-slate-50 rounded-3xl px-6 py-5 text-sm">
+                            <div>Saldo disponível neste mês</div>
+                            <div id="especial-saldo-disponivel" class="font-mono font-semibold">13,7 kits • R$ 102,07</div>
+                        </div>
+                        <div id="especial-result" class="rounded-3xl p-5 text-center text-emerald-700 bg-emerald-50 border border-emerald-200 hidden">✅ Saldo suficiente! Restarão <span id="especial-restante" class="font-mono"></span> kits após o evento.</div>
+                        <div class="flex gap-x-4">
+                            <button onclick="generateEspecialProposal()" class="flex-1 bg-gradient-to-r from-[#1e40af] to-blue-700 text-white py-6 rounded-3xl font-semibold text-lg flex items-center justify-center gap-x-3">📄 Gerar proposta</button>
+                            <button onclick="downloadEspecialPDF()" class="flex-1 border-2 border-[#1e40af] text-[#1e40af] py-6 rounded-3xl font-semibold text-lg flex items-center justify-center gap-x-3">📥 Baixar PDF da proposta + justificativa</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden A4 Print Calendar -->
+    <div id="print-calendar" class="a4-portrait hidden">
+        <div class="text-center mb-8">
+            <h1 id="print-title" class="text-2xl font-bold text-[#1e40af]"></h1>
+            <p class="text-slate-600 text-sm mt-1">Documento interno • Baseado na configuração semanal aprovada</p>
+        </div>
+        <table id="print-calendar-table" class="w-full border-collapse text-xs" style="border: 2px solid #1e40af;">
+            <thead>
+                <tr class="bg-[#1e40af] text-white">
+                    <th class="p-3 text-left">Data</th>
+                    <th class="p-3 text-left">Dia</th>
+                    <th class="p-3 text-left">Lanche</th>
+                    <th class="p-3 text-center">Qtde</th>
+                    <th class="p-3 text-center">Status</th>
+                </tr>
+            </thead>
+            <tbody id="print-calendar-body" class="text-slate-700"></tbody>
+        </table>
+        <div class="mt-10 text-xs text-slate-500 flex justify-between">
+            <div>Valor unitário: R$ 7,45 • Total orçado: R$ 5.562,78</div>
+            <div>Gerado em: <span id="print-date"></span></div>
+        </div>
+    </div>
+
+    <!-- MODAL DE NOVO KIT -->
+    <div onclick="if(event.target.id === 'modal-kit'){hideModal()}" id="modal-kit" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+        <div onclick="event.stopImmediatePropagation()" class="bg-white rounded-3xl max-w-md w-full mx-4 p-8">
+            <h3 class="font-semibold text-xl mb-6">Novo Kit de Lanche</h3>
+            <div class="space-y-5">
+                <div>
+                    <label class="text-sm block mb-1">Nome do kit</label>
+                    <input id="new-kit-name" type="text" placeholder="Ex: Sanduíche natural + suco" class="w-full rounded-2xl px-5 py-4 border">
+                </div>
+                <div>
+                    <label class="text-sm block mb-1">Valor unitário (R$)</label>
+                    <input id="new-kit-cost" type="number" step="0.01" value="7.45" class="w-full rounded-2xl px-5 py-4 border">
+                </div>
+            </div>
+            <div class="flex gap-x-4 mt-8">
+                <button onclick="hideModal()" class="flex-1 py-4 text-slate-500 font-medium">Cancelar</button>
+                <button onclick="saveNewKit()" class="flex-1 py-4 bg-[#1e40af] text-white rounded-3xl">Adicionar Kit</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== CONFIGURAÇÃO INICIAL ====================
+        let kits = []
+        let weeklyConfig = {}
+        let monthlyData = {} 
+        let currentMonthKey = "2026-5"
+        let weeklyLimit = 163
+        
+        const defaultKits = [
+            { id: 1, name: "Sanduíche frango + suco", cost: 7.45 },
+            { id: 2, name: "Joelho + refri", cost: 7.45 },
+            { id: 3, name: "Pão recheado + suco", cost: 7.45 },
+            { id: 4, name: "Esfiha + refri", cost: 7.45 },
+            { id: 5, name: "Bolo + suco", cost: 7.45 }
+        ]
+        
+        const defaultWeekly = {
+            "Seg": { kitId: 2, qty: 32, name: "Joelho + refri" },
+            "Ter": { kitId: 3, qty: 32, name: "Pão recheado + suco" },
+            "Qua": { kitId: 4, qty: 32, name: "Esfiha + refri" },
+            "Qui": { kitId: 5, qty: 32, name: "Bolo + suco" },
+            "Sex": { kitId: 1, qty: 32, name: "Sanduíche frango + suco" }
+        }
+        
+        const monthNames = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"]
+        const FIXED_MONTHLY_KITS = 717.7
+
+        // ==================== LOCALSTORAGE ====================
+        function loadFromStorage() {
+            kits = localStorage.getItem("crj_kits") ? JSON.parse(localStorage.getItem("crj_kits")) : [...defaultKits]
+            weeklyConfig = localStorage.getItem("crj_weekly") ? JSON.parse(localStorage.getItem("crj_weekly")) : {...defaultWeekly}
+            monthlyData = localStorage.getItem("crj_monthly") ? JSON.parse(localStorage.getItem("crj_monthly")) : {}
+            if (!monthlyData[currentMonthKey]) monthlyData[currentMonthKey] = {feriados: currentMonthKey === "2026-5" ? [1] : [], dailyQtyOverrides: {}}
+            weeklyLimit = localStorage.getItem("crj_weekly_limit") ? parseInt(localStorage.getItem("crj_weekly_limit")) : 163
+        }
+        
+        function saveToStorage() {
+            localStorage.setItem("crj_kits", JSON.stringify(kits))
+            localStorage.setItem("crj_weekly", JSON.stringify(weeklyConfig))
+            localStorage.setItem("crj_monthly", JSON.stringify(monthlyData))
+            localStorage.setItem("crj_weekly_limit", weeklyLimit.toString())
+        }
+        
+        // ==================== MONTH UTILS ====================
+        function getMonthName(key) {
+            const [year, month] = key.split('-').map(Number)
+            return `${monthNames[month-1]} ${year}`
+        }
+        
+        function populateMonthPicker() {
+            const select = document.getElementById("month-picker")
+            select.innerHTML = ""
+            for (let m = 1; m <= 12; m++) {
+                const key = `2026-${String(m).padStart(2, '0')}`
+                const option = document.createElement("option")
+                option.value = key
+                option.textContent = `${monthNames[m-1]} 2026`
+                if (key === currentMonthKey) option.selected = true
+                select.appendChild(option)
+            }
+            for (let m = 1; m <= 12; m++) {
+                const key = `2027-${String(m).padStart(2, '0')}`
+                const option = document.createElement("option")
+                option.value = key
+                option.textContent = `${monthNames[m-1]} 2027`
+                select.appendChild(option)
+            }
+        }
+        
+        function changeMonth(newKey) {
+            currentMonthKey = newKey
+            if (!monthlyData[currentMonthKey]) monthlyData[currentMonthKey] = {feriados: [], dailyQtyOverrides: {}}
+            saveToStorage()
+            renderCalendar()
+            updateSaldoAndEspecial()
+            document.getElementById("saldo-title").innerHTML = `<span>💰</span> Saldo Atual (${getMonthName(currentMonthKey)})`
+        }
+        
+        // ==================== TAILWIND & TABS ====================
+        function initTailwind() { tailwind.config = { content: [] } }
+        
+        function switchTab(n) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'))
+            document.getElementById(`content-${n}`).classList.remove('hidden')
+            document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'))
+            document.getElementById(`tab-${n}`).classList.add('active')
+            if (n === 0) renderCalendar()
+            if (n === 1) renderKits()
+            if (n === 2) renderWeeklyConfig()
+            if (n === 3) updateSaldoAndEspecial()
+        }
+        
+        // ==================== KITS ====================
+        function renderKits() {
+            const container = document.getElementById("kits-list")
+            container.innerHTML = ""
+            kits.forEach((kit, index) => {
+                const div = document.createElement("div")
+                div.className = "kit-card bg-white border border-slate-200 rounded-3xl p-6 hover:border-[#1e40af]"
+                div.innerHTML = `<div class="flex justify-between items-start"><div><div class="font-semibold text-lg">${kit.name}</div><div class="font-mono text-[#1e40af] text-2xl mt-2">R$ ${kit.cost.toFixed(2)}</div></div><div class="text-4xl">🍪</div></div><div class="flex gap-x-2 mt-8"><button onclick="editKit(${index}); event.stopImmediatePropagation()" class="flex-1 text-xs py-3 border border-slate-300 rounded-2xl hover:bg-slate-50">Editar</button><button onclick="deleteKit(${index}); event.stopImmediatePropagation()" class="flex-1 text-xs py-3 text-red-600 hover:bg-red-50 border border-red-200 rounded-2xl">Excluir</button></div>`
+                container.appendChild(div)
+            })
+            if (kits.length === 0) container.innerHTML = `<div class="col-span-3 text-center py-12 text-slate-400">Nenhum kit cadastrado</div>`
+        }
+        
+        function addNewKit() { document.getElementById("modal-kit").classList.remove("hidden"); document.getElementById("modal-kit").classList.add("flex") }
+        function hideModal() { const modal = document.getElementById("modal-kit"); modal.classList.add("hidden"); modal.classList.remove("flex") }
+        function saveNewKit() {
+            const name = document.getElementById("new-kit-name").value.trim()
+            let cost = parseFloat(document.getElementById("new-kit-cost").value)
+            if (!name || isNaN(cost)) return alert("Preencha nome e valor!")
+            const newId = Math.max(0, ...kits.map(k => k.id)) + 1
+            kits.push({ id: newId, name, cost })
+            saveToStorage()
+            hideModal()
+            renderKits()
+            renderWeeklyConfig()
+        }
+        function editKit(index) {
+            const kit = kits[index]
+            const newName = prompt("Nome do kit:", kit.name)
+            if (!newName) return
+            const newCost = parseFloat(prompt("Valor unitário (R$):", kit.cost))
+            if (isNaN(newCost)) return
+            kits[index].name = newName
+            kits[index].cost = newCost
+            saveToStorage()
+            renderKits()
+            renderWeeklyConfig()
+        }
+        function deleteKit(index) {
+            if (confirm("Excluir este kit permanentemente?")) {
+                kits.splice(index, 1)
+                saveToStorage()
+                renderKits()
+                renderWeeklyConfig()
+            }
+        }
+        
+        // ==================== CONFIGURAÇÃO SEMANAL ====================
+        function renderWeeklyConfig() {
+            const container = document.getElementById("weekly-config")
+            container.innerHTML = ""
+            const days = [{ key: "Seg", label: "Segunda-feira" },{ key: "Ter", label: "Terça-feira" },{ key: "Qua", label: "Quarta-feira" },{ key: "Qui", label: "Quinta-feira" },{ key: "Sex", label: "Sexta-feira" }]
+            days.forEach(day => {
+                const current = weeklyConfig[day.key] || { kitId: 1, qty: 32 }
+                let html = `<div class="bg-white border border-slate-200 rounded-3xl p-6"><div class="font-medium mb-4 text-lg">${day.label}</div><select onchange="updateWeeklyKit('${day.key}', this.value)" class="w-full rounded-2xl border border-slate-300 py-4 px-5 text-base mb-6">`
+                kits.forEach(kit => {
+                    const selected = kit.id === current.kitId ? "selected" : ""
+                    html += `<option value="${kit.id}" ${selected}>${kit.name}</option>`
+                })
+                html += `</select><div class="flex items-center justify-between"><div class="text-sm text-slate-500">Qtde diária</div><input type="number" value="${current.qty}" onchange="updateWeeklyQty('${day.key}', this.value)" class="w-20 text-center font-mono text-2xl border border-slate-300 rounded-2xl py-3 focus:outline-none focus:border-[#1e40af]"></div></div>`
+                container.innerHTML += html
+            })
+            updateWeeklyLimitDisplay()
+        }
+        
+        function updateWeeklyKit(dayKey, kitId) {
+            weeklyConfig[dayKey] = weeklyConfig[dayKey] || { qty: 32 }
+            weeklyConfig[dayKey].kitId = parseInt(kitId)
+            const kit = kits.find(k => k.id === parseInt(kitId))
+            if (kit) weeklyConfig[dayKey].name = kit.name
+            updateWeeklyLimitDisplay()
+        }
+        
+        function updateWeeklyQty(dayKey, qty) {
+            weeklyConfig[dayKey] = weeklyConfig[dayKey] || { kitId: 1 }
+            weeklyConfig[dayKey].qty = parseInt(qty) || 32
+            updateWeeklyLimitDisplay()
+        }
+        
+        function saveWeeklyConfig() {
+            saveToStorage()
+            alert("✅ Configuração semanal salva!\n\nEla agora vale para TODOS os meses selecionados.")
+            renderCalendar()
+        }
+        
+        function updateWeeklyLimit(val) {
+            weeklyLimit = parseInt(val) || 163
+            saveToStorage()
+            updateWeeklyLimitDisplay()
+        }
+        
+        function updateWeeklyLimitDisplay() {
+            let totalUsed = 0
+            const days = ["Seg","Ter","Qua","Qui","Sex"]
+            days.forEach(day => { if (weeklyConfig[day] && weeklyConfig[day].qty) totalUsed += weeklyConfig[day].qty })
+            const remaining = weeklyLimit - totalUsed
+            document.getElementById("weekly-used-total").textContent = totalUsed
+            const remEl = document.getElementById("weekly-remaining")
+            remEl.textContent = remaining
+            remaining < 0 ? remEl.classList.add("text-red-600") : remEl.classList.remove("text-red-600")
+        }
+        
+        function applyWeeklyLimit() {
+            const days = ["Seg","Ter","Qua","Qui","Sex"]
+            const perDay = Math.floor(weeklyLimit / 5)
+            const extra = weeklyLimit % 5
+            days.forEach((day, i) => {
+                if (!weeklyConfig[day]) weeklyConfig[day] = { kitId: 1, name: "" }
+                weeklyConfig[day].qty = perDay + (i < extra ? 1 : 0)
+            })
+            saveToStorage()
+            renderWeeklyConfig()
+            alert("✅ Quantidades diárias distribuídas automaticamente!\nLimite semanal de " + weeklyLimit + " kits respeitado.")
+        }
+        
+        function atualizarSaldo() {
+            renderCalendar()
+            updateSaldoAndEspecial()
+            alert("✅ Saldo atualizado com base nos feriados, suspensões e ajustes do mês selecionado!")
+        }
+        
+        // ==================== CALENDÁRIO ====================
+        function getMonthDates(year, month) {
+            const dates = []
+            const daysInMonth = new Date(year, month + 1, 0).getDate()
+            for (let d = 1; d <= daysInMonth; d++) {
+                const date = new Date(year, month, d)
+                const weekday = date.getDay()
+                if (weekday >= 1 && weekday <= 5) {
+                    const dayName = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][weekday]
+                    dates.push({ day: d, weekday: dayName })
+                }
+            }
+            return dates
+        }
+        
+        function renderCalendar() {
+            const tbody = document.getElementById("calendar-body")
+            tbody.innerHTML = ""
+            
+            const [year, monthStr] = currentMonthKey.split('-').map(Number)
+            const monthIndex = monthStr - 1
+            const monthDates = getMonthDates(year, monthIndex)
+            
+            let totalKits = 0   // kits oferecidos nos dias úteis
+            let workingDays = 0
+            let saldoFromFeriados = 0
+            
+            const data = monthlyData[currentMonthKey] || { feriados: [], dailyQtyOverrides: {} }
+            
+            monthDates.forEach(dateObj => {
+                const dayKey = dateObj.weekday
+                let config = weeklyConfig[dayKey]
+                if (data.dailyQtyOverrides[dateObj.day]) config = {...config, qty: data.dailyQtyOverrides[dateObj.day]}
+                const isFeriado = data.feriados.includes(dateObj.day)
+                let qty = isFeriado ? 0 : (config ? config.qty : 32)
+                const kitName = config && config.name ? config.name : "—"
+                
+                if (!isFeriado) {
+                    totalKits += qty
+                    workingDays++
+                } else {
+                    saldoFromFeriados += (config ? config.qty : 32)
+                }
+                
+                const rowHTML = `
+                <tr class="${isFeriado ? 'bg-orange-50' : ''}">
+                    <td class="font-medium">${dateObj.day}/${String(monthStr).padStart(2,'0')}/${year}</td>
+                    <td>${dayKey}</td>
+                    <td class="text-left">${kitName}</td>
+                    <td><input type="number" value="${qty}" onchange="updateDailyQty(${dateObj.day}, this.value)" class="w-16 text-center font-mono ${isFeriado ? 'bg-transparent text-orange-400' : ''}" ${isFeriado ? 'disabled' : ''}></td>
+                    <td><input type="checkbox" ${isFeriado ? 'checked' : ''} onchange="toggleFeriado(${dateObj.day}, this.checked)" class="w-5 h-5 accent-[#1e40af]"></td>
+                    <td class="font-mono text-emerald-600">${isFeriado ? '0' : qty}</td>
+                    <td class="font-mono text-orange-600">${isFeriado ? (config ? config.qty : 32) : '0'}</td>
+                </tr>`
+                tbody.innerHTML += rowHTML
+            })
+            
+            // CÁLCULO ATUALIZADO COM BASE FIXA DE 717,7 KITS
+            const offeredKits = totalKits
+            const saldoKits = FIXED_MONTHLY_KITS - offeredKits
+            const saldoMoney = saldoKits * 7.45
+            const valorTotal = offeredKits * 7.45
+            
+            // Resumo
+            document.getElementById("summary-working-days").textContent = workingDays
+            document.getElementById("summary-total-kits").textContent = offeredKits
+            document.getElementById("summary-total-value").innerHTML = `R$ ${valorTotal.toFixed(2)}`
+            document.getElementById("summary-saldo-kits").textContent = saldoKits.toFixed(1)
+            document.getElementById("summary-saldo-money").innerHTML = `R$ ${saldoMoney.toFixed(2)}`
+            
+            // Header saldo
+            const saldoHTML = `Saldo <span class="font-mono">(${getMonthName(currentMonthKey)})</span>: R$ ${saldoMoney.toFixed(2)} (${saldoKits.toFixed(1)} kits)`
+            document.getElementById("saldo-header").innerHTML = saldoHTML
+            
+            // Saldo & Especial - big numbers
+            document.getElementById("offered-kits-big").textContent = offeredKits
+            document.getElementById("saldo-kits-big").textContent = saldoKits.toFixed(1)
+            document.getElementById("saldo-money-big").innerHTML = `R$ ${saldoMoney.toFixed(2)}`
+            
+            // Budget check
+            const budgetOk = valorTotal <= 5562.78
+            document.getElementById("budget-status").innerHTML = budgetOk ? `✅ Dentro do limite` : `⚠️ Acima do orçamento`
+            document.getElementById("budget-status").className = budgetOk ? "text-emerald-600 text-5xl font-semibold mt-1 flex items-center" : "text-amber-600 text-5xl font-semibold mt-1 flex items-center"
+            
+            document.getElementById("calendar-title").textContent = `Calendário de Lanches – ${getMonthName(currentMonthKey)} (CRJ)`
+            
+            // Prepare print
+            preparePrintCalendar(monthDates, data, year, monthStr)
+        }
+        
+        function updateDailyQty(day, newQty) {
+            if (!monthlyData[currentMonthKey]) monthlyData[currentMonthKey] = {feriados: [], dailyQtyOverrides: {}}
+            monthlyData[currentMonthKey].dailyQtyOverrides[day] = parseInt(newQty) || 32
+            saveToStorage()
+            renderCalendar()
+        }
+        
+        function toggleFeriado(day, checked) {
+            if (!monthlyData[currentMonthKey]) monthlyData[currentMonthKey] = {feriados: [], dailyQtyOverrides: {}}
+            const feriados = monthlyData[currentMonthKey].feriados
+            if (checked) {
+                if (!feriados.includes(day)) feriados.push(day)
+            } else {
+                monthlyData[currentMonthKey].feriados = feriados.filter(d => d !== day)
+            }
+            saveToStorage()
+            renderCalendar()
+        }
+        
+        function preparePrintCalendar(monthDates, data, year, monthStr) {
+            const tbody = document.getElementById("print-calendar-body")
+            tbody.innerHTML = ""
+            monthDates.forEach(dateObj => {
+                const config = weeklyConfig[dateObj.weekday]
+                const isFeriado = data.feriados.includes(dateObj.day)
+                const qty = isFeriado ? 0 : (config ? config.qty : 32)
+                const kitName = config && config.name ? config.name : "—"
+                const tr = document.createElement("tr")
+                tr.innerHTML = `<td class="p-3 border-b">${dateObj.day}/${String(monthStr).padStart(2,'0')}/${year}</td><td class="p-3 border-b">${dateObj.weekday}</td><td class="p-3 border-b">${kitName}</td><td class="p-3 border-b text-center">${qty}</td><td class="p-3 border-b text-center ${isFeriado ? 'text-orange-600 font-medium' : 'text-emerald-600'}">${isFeriado ? 'FERIADO / SUSPENSO' : 'ENTREGUE'}</td>`
+                tbody.appendChild(tr)
+            })
+            document.getElementById("print-title").textContent = `Calendário de Lanches – ${getMonthName(currentMonthKey)} (CRJ)`
+            document.getElementById("print-date").textContent = new Date().toLocaleDateString('pt-BR')
+        }
+        
+        function downloadCalendarPDF() {
+            const { jsPDF } = window.jspdf
+            const doc = new jsPDF({orientation: document.getElementById("paper-size-calendar").value.includes("landscape") ? "landscape" : "portrait", unit: "mm", format: document.getElementById("paper-size-calendar").value === "letter" ? "letter" : "a4"})
+            doc.setFont("helvetica", "bold"); doc.setFontSize(18)
+            doc.text(`Calendário de Lanches – ${getMonthName(currentMonthKey)} (CRJ)`, 20, 25)
+            doc.setFontSize(10); doc.setFont("helvetica", "normal")
+            doc.text("Documento interno • Sistema Multi-Mês CRJ", 20, 35)
+            let y = 50
+            doc.setFillColor(30, 64, 175); doc.rect(15, y, 175, 10, "F")
+            doc.setTextColor(255, 255, 255)
+            doc.text("Data", 22, y + 7); doc.text("Dia", 52, y + 7); doc.text("Lanche", 80, y + 7); doc.text("Qtde", 135, y + 7); doc.text("Status", 155, y + 7)
+            y += 12; doc.setTextColor(0, 0, 0)
+            const tbody = document.getElementById("print-calendar-body")
+            const rows = tbody.querySelectorAll("tr")
+            rows.forEach((row) => {
+                if (y > 270) { doc.addPage(); y = 20 }
+                const cells = row.querySelectorAll("td")
+                if (cells.length) {
+                    doc.text(cells[0].textContent, 22, y + 7)
+                    doc.text(cells[1].textContent, 52, y + 7)
+                    doc.text(cells[2].textContent.substring(0, 25), 80, y + 7)
+                    doc.text(cells[3].textContent, 135, y + 7)
+                    doc.text(cells[4].textContent, 155, y + 7)
+                    y += 9
+                }
+            })
+            doc.setFontSize(9)
+            const saldoMoney = parseFloat(document.getElementById("summary-saldo-money").textContent.replace("R$ ", ""))
+            doc.text(`Saldo gerado neste mês: R$ ${saldoMoney.toFixed(2)} • Valor unitário R$ 7,45`, 20, 285)
+            doc.save(`Calendario_CRJ_${getMonthName(currentMonthKey).replace(' ', '_')}.pdf`)
+        }
+        
+        // ==================== SALDO E ESPECIAL ====================
+        function updateSaldoAndEspecial() {
+            renderCalendar()
+            updateEspecialPreview()
+        }
+        
+        function updateEspecialPreview() {
+            const jovens = parseInt(document.getElementById("especial-jovens").value) || 0
+            const kitsNeeded = jovens
+            const saldoKits = parseFloat(document.getElementById("summary-saldo-kits").textContent) || 0
+            document.getElementById("especial-kits-needed").textContent = kitsNeeded
+            document.getElementById("especial-saldo-disponivel").innerHTML = `${saldoKits.toFixed(1)} kits • R$ ${(saldoKits * 7.45).toFixed(2)}`
+            const resultDiv = document.getElementById("especial-result")
+            if (kitsNeeded <= saldoKits) {
+                resultDiv.classList.remove("hidden")
+                const restante = saldoKits - kitsNeeded
+                document.getElementById("especial-restante").innerHTML = `<span class="font-bold">${restante.toFixed(1)}</span> kits (R$ ${(restante * 7.45).toFixed(2)})`
+            } else {
+                resultDiv.classList.add("hidden")
+            }
+        }
+        
+        function generateEspecialProposal() {
+            updateEspecialPreview()
+            alert("✅ Proposta gerada!\nClique em Baixar PDF para obter o documento completo com justificativa de saldo do mês selecionado.")
+        }
+        
+        function downloadEspecialPDF() {
+            const { jsPDF } = window.jspdf
+            const doc = new jsPDF("portrait", "mm", "a4")
+            const descricao = document.getElementById("especial-descricao").value
+            const jovens = parseInt(document.getElementById("especial-jovens").value) || 0
+            const kitsUsed = jovens
+            const saldoKits = parseFloat(document.getElementById("summary-saldo-kits").textContent) || 0
+            const restanteKits = saldoKits - kitsUsed
+            const valorUsado = kitsUsed * 7.45
+            const monthName = getMonthName(currentMonthKey)
+            doc.setFontSize(22)
+            doc.text("PROPOSTA DE LANCHE ESPECIAL", 20, 35)
+            doc.setFontSize(12)
+            doc.text("CRJ - Centro de Referência da Juventude", 20, 48)
+            doc.text(`${monthName} • ${new Date().toLocaleDateString("pt-BR")}`, 20, 55)
+            doc.setFontSize(14)
+            doc.text("Justificativa do Saldo", 20, 75)
+            doc.setFontSize(11)
+            doc.text(`Saldo atual do mês: ${saldoKits.toFixed(1)} kits (R$ ${(saldoKits*7.45).toFixed(2)})`, 25, 85)
+            doc.text(`Evento: ${descricao}`, 25, 92)
+            doc.text(`Kits necessários: ${kitsUsed} (R$ ${valorUsado.toFixed(2)})`, 25, 99)
+            doc.text(`Saldo restante após o evento: ${restanteKits.toFixed(1)} kits (R$ ${(restanteKits*7.45).toFixed(2)})`, 25, 106)
+            doc.setFontSize(11)
+            doc.text("De acordo com o PLANEJAMENTO INTERNO DE FORNECIMENTO DE LANCHES:", 20, 125)
+            doc.text("• Orçamento fixo mensal de 717,7 kits (R$ 5.562,78).", 25, 133)
+            doc.text("• Saldo restante = 717,7 – kits oferecidos nos dias úteis.", 25, 140)
+            doc.text("• Uso deve ser aprovado pela coordenação e jovens líderes.", 25, 147)
+            doc.setFontSize(13)
+            doc.text("✅ Recomendação: APROVADO", 20, 170)
+            doc.setFontSize(10)
+            doc.text(`Este PDF foi gerado automaticamente pelo Sistema Multi-Mês CRJ.`, 20, 265)
+            doc.save(`Proposta_Lanche_Especial_${monthName.replace(' ', '_')}.pdf`)
+            alert(`📄 PDF da proposta baixado com sucesso!\nMês: ${monthName}`)
+        }
+        
+        function resetAllData() {
+            if (confirm("⚠️ Deseja limpar TODOS os dados de TODOS os meses e voltar ao padrão?")) {
+                localStorage.removeItem("crj_kits")
+                localStorage.removeItem("crj_weekly")
+                localStorage.removeItem("crj_monthly")
+                localStorage.removeItem("crj_weekly_limit")
+                location.reload()
+            }
+        }
+        
+        // ==================== INICIALIZAÇÃO ====================
+        window.onload = function() {
+            initTailwind()
+            loadFromStorage()
+            populateMonthPicker()
+            renderKits()
+            renderWeeklyConfig()
+            renderCalendar()
+            switchTab(0)
+            
+            console.log('%c✅ Sistema de Lanches CRJ MULTI-MÊS carregado com sucesso!', 'background:#1e40af;color:white;padding:2px 6px;border-radius:4px')
+            console.log('• Resumo agora usa base fixa de 717,7 kits mensais')
+            console.log('• Saldo & Especial mostra: kits oferecidos + kits sobrando para completar 717,7')
+            console.log('• Todos os dados salvos no navegador')
+        }
+    </script>
+</body>
+</html>
